@@ -253,6 +253,8 @@ pub struct DesignApp {
     pub integrated_titlebar: bool,
     /// The desktop host uses our caption controls and window drag/resize regions (Windows).
     pub custom_titlebar: bool,
+    /// The dock can be opened temporarily in a narrow workspace.
+    compact_panels: bool,
     pub(crate) window_maximized: bool,
     pub(crate) pending_window_commands: Vec<egui::ViewportCommand>,
     /// The host installed a native menu bar (macOS): don't draw menus in the window.
@@ -443,4 +445,8 @@ pub(crate) mod test_window {
         h.drop_at(pos);
         h.run_steps(4);
     }
+}
+
+fn compact_workspace(ctx: &egui::Context) -> bool {
+    ctx.content_rect().width() <= 840.0
 }

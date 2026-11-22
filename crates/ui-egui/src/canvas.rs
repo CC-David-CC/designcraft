@@ -241,8 +241,19 @@ pub fn show(app: &mut DesignApp, ui: &mut egui::Ui) {
         present_fit(app, rect);
         present_click(app, ui, &resp, rect);
     } else {
-        if !app.view().is_some_and(|v| v.fitted) {
-            fit(app, rect, "spread");
+        if let Some(key) = app.view_key()
+            && rect.is_positive()
+        {
+            let id = egui::Id::unique(("initial_canvas_fit", key));
+            let last_fit = ui.data(|data| data.get_temp::<(egui::Vec2, View)>(id));
+            let compact = crate::compact_workspace(ui.ctx());
+            let resized_default = compact && last_fit.is_some_and(|(size, view)| size != rect.size() && app.view() == Some(&view));
+            if resized_default || !app.view().is_some_and(|v| v.fitted) {
+                fit(app, rect, if compact { "page" } else { "spread" });
+                if let Some(view) = app.view().copied() {
+                    ui.data_mut(|data| data.insert_temp(id, (rect.size(), view)));
+                }
+            }
         }
         handle_input(app, ui, &resp, rect);
     }

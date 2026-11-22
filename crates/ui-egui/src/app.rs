@@ -102,6 +102,7 @@ impl DesignApp {
             os_documents: Vec::new(),
             integrated_titlebar: false,
             custom_titlebar: false,
+            compact_panels: false,
             window_maximized: false,
             pending_window_commands: vec![],
             native_menu: false,
@@ -227,12 +228,13 @@ impl DesignApp {
         if dbg {
             eprintln!("root start {:?}", ui.available_rect_before_wrap());
         }
+        let compact = crate::compact_workspace(&ctx);
         if !presenting {
             chrome::app_bar(self, ui);
             if dbg {
                 eprintln!("after app bar {:?}", ui.available_rect_before_wrap());
             }
-            if self.ui.control_bar && self.session.active().is_some() && self.ui.hidden_panels == 0 {
+            if (!compact || self.compact_panels) && self.ui.control_bar && self.session.active().is_some() && self.ui.hidden_panels == 0 {
                 chrome::control_bar(self, ui);
             }
             chrome::status_bar(self, ui);
@@ -245,7 +247,7 @@ impl DesignApp {
         }
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(t.pasteboard)).show(ui, |ui| {
             // The panel layout holds the canvas as its protected `canvas` panel.
-            if presenting || self.ui.hidden_panels != 0 {
+            if presenting || self.ui.hidden_panels != 0 || (compact && !self.compact_panels) {
                 self.canvas_area(ui, presenting);
             } else {
                 panel_docking::show(self, ui);

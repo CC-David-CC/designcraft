@@ -3485,3 +3485,33 @@ fn leaving_parent_editing_for_the_left_page_of_a_spread_keeps_that_page_selected
     h.run_steps(3);
     assert_eq!(current_page(h.state()), Some(1));
 }
+
+#[test]
+fn compact_canvas_refits_the_initial_page_and_preserves_a_user_pan() {
+    let mut app = DesignApp::new(designcraft_engine::Session::new(), crate::Services::default());
+    app.run("file.new", json!({})).unwrap();
+    let mut h = Harness::builder().with_size(vec2(760.0, 1100.0)).build_ui_state(
+        |ui, app: &mut DesignApp| {
+            app.logic(ui.ctx());
+            app.ui(ui);
+        },
+        app,
+    );
+    h.run();
+    let old = *h.state().view().unwrap();
+    h.set_size(vec2(340.0, 460.0));
+    h.run();
+    let fitted = *h.state().view().unwrap();
+    assert!(fitted.zoom < old.zoom);
+    let rect = h.state().canvas_rect.unwrap();
+    let st = h.state().session.active().unwrap();
+    let layout = CanvasLayout::new(&st.doc, st.editing_parents);
+    let page = Xf::new(rect, &fitted).rect(layout.slots[0].bounds);
+    assert!(rect.contains_rect(page));
+    assert!((page.center() - rect.center()).length() < 1.0);
+    h.state_mut().view_mut().unwrap().origin.x += 30.0;
+    let manually_panned = *h.state().view().unwrap();
+    h.set_size(vec2(380.0, 520.0));
+    h.run();
+    assert_eq!(*h.state().view().unwrap(), manually_panned);
+}
