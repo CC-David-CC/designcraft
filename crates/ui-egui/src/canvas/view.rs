@@ -38,7 +38,7 @@ pub fn fit(app: &mut DesignApp, rect: Rect, what: &str) {
 
 /// Zoom and scroll so canvas rectangle `b` fills the canvas `rect`.
 fn fit_bounds(app: &mut DesignApp, rect: Rect, b: DRect) {
-    let pad = 40.0_f64.min(rect.width().min(rect.height()) as f64 * 0.06);
+    let pad = if app.webos_workspace() { 40.0_f64.min(rect.width().min(rect.height()) as f64 * 0.06) } else { 40.0 };
     let zoom =
         ((rect.width() as f64 - 2.0 * pad) / b.width().max(1e-6)).min((rect.height() as f64 - 2.0 * pad) / b.height().max(1e-6)).clamp(0.05, 40.0);
     let origin = Point::new(b.center().x - rect.width() as f64 / 2.0 / zoom, b.center().y - rect.height() as f64 / 2.0 / zoom);

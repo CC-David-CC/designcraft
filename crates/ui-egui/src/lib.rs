@@ -447,6 +447,12 @@ pub(crate) mod test_window {
     }
 }
 
-fn compact_workspace(ctx: &egui::Context) -> bool {
-    ctx.content_rect().width() <= 840.0
+impl DesignApp {
+    fn webos_workspace(&self) -> bool {
+        cfg!(target_arch = "wasm32") && self.services.account_document.is_some()
+    }
+
+    fn compact_workspace(&self, ctx: &egui::Context) -> bool {
+        self.webos_workspace() && ctx.content_rect().width() <= 840.0
+    }
 }

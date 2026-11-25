@@ -228,7 +228,7 @@ impl DesignApp {
         if dbg {
             eprintln!("root start {:?}", ui.available_rect_before_wrap());
         }
-        let compact = crate::compact_workspace(&ctx);
+        let compact = self.compact_workspace(&ctx);
         if !presenting {
             chrome::app_bar(self, ui);
             if dbg {

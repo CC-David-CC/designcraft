@@ -241,19 +241,30 @@ pub fn show(app: &mut DesignApp, ui: &mut egui::Ui) {
         present_fit(app, rect);
         present_click(app, ui, &resp, rect);
     } else {
-        if let Some(key) = app.view_key()
-            && rect.is_positive()
-        {
-            let id = egui::Id::unique(("initial_canvas_fit", key));
-            let last_fit = ui.data(|data| data.get_temp::<(egui::Vec2, View)>(id));
-            let compact = crate::compact_workspace(ui.ctx());
-            let resized_default = compact && last_fit.is_some_and(|(size, view)| size != rect.size() && app.view() == Some(&view));
-            if resized_default || !app.view().is_some_and(|v| v.fitted) {
-                fit(app, rect, if compact { "page" } else { "spread" });
-                if let Some(view) = app.view().copied() {
-                    ui.data_mut(|data| data.insert_temp(id, (rect.size(), view)));
+        let needs_fit = !app.view().is_some_and(|view| view.fitted);
+        if app.webos_workspace() {
+            if let Some(key) = app.view_key()
+                && rect.is_positive()
+            {
+                let id = egui::Id::unique(("initial_canvas_fit", key));
+                let viewport = ui.ctx().content_rect().size();
+                let compact = app.compact_workspace(ui.ctx());
+                let panels = compact && app.compact_panels;
+                let last_fit = ui.data(|data| data.get_temp::<(egui::Vec2, bool, bool, View)>(id));
+                // Chrome can resize the canvas while the user is typing.
+                // Refit the untouched view only for a workspace resize or a dock toggle.
+                let workspace_changed = last_fit.is_some_and(|(old_viewport, old_compact, old_panels, view)| {
+                    (compact || old_compact) && (viewport != old_viewport || panels != old_panels) && app.view() == Some(&view)
+                });
+                if needs_fit || workspace_changed {
+                    fit(app, rect, if compact { "page" } else { "spread" });
+                    if let Some(view) = app.view().copied() {
+                        ui.data_mut(|data| data.insert_temp(id, (viewport, compact, panels, view)));
+                    }
                 }
             }
+        } else if needs_fit {
+            fit(app, rect, "spread");
         }
         handle_input(app, ui, &resp, rect);
     }
