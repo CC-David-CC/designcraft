@@ -3490,6 +3490,7 @@ fn leaving_parent_editing_for_the_left_page_of_a_spread_keeps_that_page_selected
 fn compact_canvas_refits_the_initial_page_and_preserves_a_user_pan() {
     let mut app = DesignApp::new(designcraft_engine::Session::new(), crate::Services::default());
     app.run("file.new", json!({})).unwrap();
+    app.services.account_document = Some(Box::new(|_| Ok(())));
     let mut h = Harness::builder().with_size(vec2(760.0, 1100.0)).build_ui_state(
         |ui, app: &mut DesignApp| {
             app.logic(ui.ctx());

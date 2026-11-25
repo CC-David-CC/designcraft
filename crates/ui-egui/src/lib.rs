@@ -449,7 +449,7 @@ pub(crate) mod test_window {
 
 impl DesignApp {
     fn webos_workspace(&self) -> bool {
-        cfg!(target_arch = "wasm32") && self.services.account_document.is_some()
+        self.services.account_document.is_some()
     }
 
     fn compact_workspace(&self, ctx: &egui::Context) -> bool {
