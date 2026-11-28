@@ -504,8 +504,10 @@ fn start_publication(app: &mut DesignApp, packet: &JsValue) -> Result<(), String
     let path = get(packet, "path");
     let path = if path.is_null() { None } else { Some(path.as_string().ok_or("Invalid account publication path.")?) };
     let recover = get(packet, "recover").as_bool().ok_or("Invalid DesignCraft recovery request.")?;
+    let import_name = get(packet, "importName");
+    let importing = !import_name.is_null() && !import_name.is_undefined();
     let bytes = get(packet, "bytes");
-    if bytes.is_null() && path.is_none() && !recover {
+    if bytes.is_null() && path.is_none() && !recover && !importing {
         let settings = match field(packet, "newSettings", 4096) {
             Some(value) => serde_json::from_str::<Value>(&value).map_err(|_| "Invalid DesignCraft publication settings.")?,
             None => json!({}),
@@ -519,7 +521,16 @@ fn start_publication(app: &mut DesignApp, packet: &JsValue) -> Result<(), String
     if bytes.byte_length() == 0 || bytes.byte_length() > MAX_PROJECT_BYTES {
         return Err("Invalid DesignCraft publication size.".into());
     }
-    let warnings = app.adopt_account_document(path.as_deref(), &Uint8Array::new(&bytes).to_vec(), recover)?;
+    let bytes = Uint8Array::new(&bytes).to_vec();
+    let warnings = if !importing {
+        app.adopt_account_document(path.as_deref(), &bytes, recover)?
+    } else {
+        if path.is_some() || recover {
+            return Err("Import needs a new unbound DesignCraft publication.".into());
+        }
+        let name = field(packet, "importName", 255).ok_or("Invalid DesignCraft import name.")?;
+        app.import_account_idml(&name, bytes)?
+    };
     if !warnings.is_empty() {
         app.status(warnings.join(". "));
     }

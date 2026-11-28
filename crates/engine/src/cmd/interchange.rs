@@ -487,14 +487,36 @@ pub(crate) fn open_idml(s: &mut Session, p: &Value) -> Result<Value> {
     } else {
         return Err(bad("file.openIdml", "missing `path` or `base64`"));
     };
+    open_idml_content(s, bytes, package.as_deref(), &file, &title)
+}
+
+impl Session {
+    /// Import into a fresh account view. Saving later creates a native publication.
+    pub fn import_account_idml(&mut self, name: &str, bytes: Vec<u8>) -> Result<Vec<String>> {
+        if !self.documents().is_empty() || !name.to_ascii_lowercase().ends_with(".idml") {
+            return Err(bad("file.openIdml", "choose an IDML file in a fresh account publication view"));
+        }
+        if bytes.is_empty() || bytes.len() as u64 > crate::io::MAX_FILE_BYTES {
+            return Err(bad("file.openIdml", "invalid account import size"));
+        }
+        let title = without_document_extension(name);
+        let result = open_idml_content(self, bytes, None, name, title)?;
+        let document = self.active_mut().ok_or_else(|| bad("file.openIdml", "could not import the publication"))?;
+        // The source is an exchange file. Require a save decision when the native copy closes.
+        document.saved_doc = std::sync::Arc::new((*document.doc).clone());
+        Ok(result["warnings"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect())
+    }
+}
+
+fn open_idml_content(s: &mut Session, bytes: Vec<u8>, package: Option<&std::path::Path>, file: &str, title: &str) -> Result<Value> {
     let mut warnings = Vec::new();
     // InDesign's previews of linked graphics show while their files are missing (graphic `Self` →
     // preview), as InDesign shows them. One preview can stand for any number of graphics: they
     // share its buffer.
     let mut previews = std::collections::HashMap::new();
-    let bytes = if is_indd(&file, &bytes) {
+    let bytes = if is_indd(file, &bytes) {
         // What the converter can't read still comes over as IDML (#21).
-        let conversion = craft_indd::convert(&bytes, &file).map_err(|e| {
+        let conversion = craft_indd::convert(&bytes, file).map_err(|e| {
             EngineError::Other(format!(
                 "can't convert the InDesign file: {e}. In InDesign, choose File ▸ Export… ▸ InDesign Markup (IDML) and open the .idml in DesignCraft."
             ))
@@ -510,12 +532,12 @@ pub(crate) fn open_idml(s: &mut Session, p: &Value) -> Result<Value> {
     } else {
         bytes
     };
-    let (mut d, import_warnings, story_ids) = import_report_with_previews(&bytes, package.as_deref(), &previews)?;
+    let (mut d, import_warnings, story_ids) = import_report_with_previews(&bytes, package, &previews)?;
     warnings.extend(import_warnings);
     if !title.is_empty() {
         d.title = title;
     }
-    let (fonts, faces, font_warnings) = match str_param(p, "path").filter(|_| str_param(p, "base64").is_none()) {
+    let (fonts, faces, font_warnings) = match package.and_then(std::path::Path::to_str) {
         Some(path) => super::file::load_document_fonts(&mut d, path),
         None => (None, 0, Vec::new()),
     };
@@ -566,6 +588,33 @@ mod tests {
     use std::sync::Arc;
 
     use super::*;
+
+    #[test]
+    fn account_idml_saves_an_unbound_editable_publication() {
+        let mut source = Session::new();
+        source.execute("file.new", &json!({})).unwrap();
+        let package = source.execute("file.exportIdml", &json!({})).unwrap();
+        let bytes = base64_decode(package["base64"].as_str().unwrap());
+
+        let mut imported = Session::new();
+        assert!(imported.import_account_idml("Invalid.idml", b"invalid".to_vec()).is_err());
+        assert!(imported.documents().is_empty());
+        imported.import_account_idml("Newsletter.IDML", bytes.clone()).unwrap();
+        let document = imported.active().unwrap();
+        assert_eq!(document.doc.title, "Newsletter");
+        assert!(document.path.is_none());
+        assert!(document.is_dirty());
+        assert!(imported.import_account_idml("Duplicate.idml", bytes).is_err());
+        assert!(imported.prepare_account_save("Newsletter.idml").is_err());
+
+        let path = "Newsletter.designcraft";
+        let (save, native) = imported.prepare_account_save(path).unwrap();
+        imported.adopt_account_save(save).unwrap();
+        assert!(!imported.active().unwrap().is_dirty());
+        let mut reopened = Session::new();
+        reopened.open_account_document(path, &native).unwrap();
+        assert_eq!(reopened.active().unwrap().doc.title, "Newsletter");
+    }
 
     fn linked_idml(link: &str, embed_images: bool) -> Result<(Vec<u8>, Vec<u8>)> {
         let png = designcraft_render::Rendered { width: 2, height: 2, pixels: vec![255; 16] }.to_png();

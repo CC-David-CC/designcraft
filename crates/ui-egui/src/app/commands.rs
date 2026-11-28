@@ -117,6 +117,14 @@ impl DesignApp {
         Ok(warnings)
     }
 
+    /// Import an exchange file as an unsaved publication in the account editor.
+    pub fn import_account_idml(&mut self, name: &str, bytes: Vec<u8>) -> Result<Vec<String>, String> {
+        let warnings = self.session.import_account_idml(name, bytes).map_err(|error| error.to_string())?;
+        self.after_engine();
+        self.check_opened_document_fonts();
+        Ok(warnings)
+    }
+
     fn check_opened_document_fonts(&mut self) {
         if self.ui.dialog.as_ref().is_some_and(|d| d.id == "findFont") {
             self.ui.dialog = None;
