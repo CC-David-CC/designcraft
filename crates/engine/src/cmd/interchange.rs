@@ -535,7 +535,7 @@ fn open_idml_content(s: &mut Session, bytes: Vec<u8>, package: Option<&std::path
     let (mut d, import_warnings, story_ids) = import_report_with_previews(&bytes, package, &previews)?;
     warnings.extend(import_warnings);
     if !title.is_empty() {
-        d.title = title;
+        d.title = title.to_owned();
     }
     let (fonts, faces, font_warnings) = match package.and_then(std::path::Path::to_str) {
         Some(path) => super::file::load_document_fonts(&mut d, path),
