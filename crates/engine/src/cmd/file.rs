@@ -25,7 +25,19 @@ pub use open::{ReadDocument, read_document};
 pub use open::{RecentPreview, recent_preview};
 pub(crate) use place::{crop_pdf, crop_pdf_from, document_of, prepare_placed, read_source, validate_placement};
 pub use registry::specs;
+pub use save::PreparedAccountSave;
 pub(crate) use snippets::{snippet_bytes, snippet_place};
+
+fn account_file_name(path: &str) -> Option<&str> {
+    let name = path.rsplit('/').next()?;
+    let (stem, extension) = name.rsplit_once('.')?;
+    (!stem.is_empty()
+        && extension.eq_ignore_ascii_case("designcraft")
+        && path.len() <= 2048
+        && !path.chars().any(|character| character == '\\' || character.is_control())
+        && !path.split('/').any(|part| matches!(part, "" | "." | "..")))
+    .then_some(name)
+}
 
 #[cfg(test)]
 thread_local! {

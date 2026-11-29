@@ -216,6 +216,45 @@ fn document_fonts_folder(dir: &std::path::Path) -> std::path::PathBuf {
         .map_or(exact, |e| e.path())
 }
 
+impl Session {
+    /// Open a native publication verified by the account host in a new editor session.
+    pub fn open_account_document(&mut self, path: &str, bytes: &[u8]) -> Result<Vec<String>> {
+        self.load_account_document(Some(path), bytes, false)
+    }
+
+    /// Restore an unsaved native snapshot. The account host supplies a path only when its prior revision still exists.
+    pub fn restore_account_draft(&mut self, path: Option<&str>, bytes: &[u8]) -> Result<Vec<String>> {
+        self.load_account_document(path, bytes, true)
+    }
+
+    fn load_account_document(&mut self, path: Option<&str>, bytes: &[u8], recovered: bool) -> Result<Vec<String>> {
+        let name = path
+            .map(|path| super::account_file_name(path).ok_or_else(|| bad("file.open", "choose an account-relative .designcraft path")))
+            .transpose()?;
+        if !self.documents().is_empty() {
+            return Err(bad("file.open", "open the account publication in a fresh editor"));
+        }
+        if bytes.len() as u64 > crate::io::MAX_FILE_BYTES {
+            return Err(bad("file.open", "account publication exceeds the native file size limit"));
+        }
+        let (mut document, mut warnings) = load_bytes(bytes)?;
+        let linked = document.assets.values().filter(|asset| asset.storage == designcraft_doc::Storage::Linked).count();
+        if linked > 0 {
+            warnings.push(format!("{linked} linked assets need their originals from account storage"));
+        }
+        if let Some(name) = name {
+            document.title = without_native_extension(name).to_owned();
+        }
+        let mut state = DocState::new(document, path.map(str::to_owned));
+        if recovered {
+            state.saved_doc = Arc::new((*state.doc).clone());
+            state.bump_revision();
+        }
+        self.add_document(state);
+        Ok(warnings)
+    }
+}
+
 pub(super) fn file_open_bytes(s: &mut Session, p: &Value) -> Result<Value> {
     let b = base64_decode(str_param(p, "base64").unwrap_or(""));
     // IDML packages are recognised by their stored `mimetype` first entry, INDD files by their
@@ -607,6 +646,43 @@ mod open_bytes_tests {
                 assert_eq!(s.documents().len(), 1, "{command}: {name}");
                 assert_eq!(s.doc().unwrap().doc.title, "Brochure", "{command}: {name}");
             }
+        }
+    }
+
+    #[test]
+    fn account_open_checks_the_path_and_keeps_one_publication_per_session() {
+        let mut author = Session::new();
+        author.execute("file.new", &json!({})).unwrap();
+        author.execute("frame.create", &json!({"rect":[36,36,300,200],"content":"text","text":"Account publication","caret":false})).unwrap();
+        let (_, bytes) = author.prepare_account_save("Documents/Publication.designcraft").unwrap();
+        let mut restored = Session::new();
+        assert!(restored.open_account_document("../Publication.designcraft", &bytes).is_err());
+        assert!(restored.open_account_document("Documents/Publication.designcraft", b"invalid").is_err());
+        assert!(restored.documents().is_empty());
+        restored.open_account_document("Documents/Publication.designcraft", &bytes).unwrap();
+        assert!(restored.open_account_document("Documents/Other.designcraft", &bytes).is_err());
+        let document = restored.doc().unwrap();
+        assert_eq!(restored.documents().len(), 1);
+        assert_eq!(document.path.as_deref(), Some("Documents/Publication.designcraft"));
+        assert_eq!(document.doc.title, "Publication");
+        assert!(!document.is_dirty());
+        assert!(document.doc.stories.values().any(|story| story.text == "Account publication"));
+    }
+
+    #[test]
+    fn account_recovery_is_dirty_even_when_the_binding_is_preserved() {
+        let mut author = Session::new();
+        author.execute("file.new", &json!({})).unwrap();
+        author.execute("frame.create", &json!({"rect":[36,36,300,200],"content":"text","text":"Recovered text","caret":false})).unwrap();
+        let bytes = author.account_recovery_snapshot().unwrap();
+        for path in [Some("Documents/Catalog.designcraft"), None] {
+            let mut restored = Session::new();
+            restored.restore_account_draft(path, &bytes).unwrap();
+            let document = restored.doc().unwrap();
+            assert_eq!(document.path.as_deref(), path);
+            assert!(document.is_dirty());
+            assert!(document.revision > document.saved_revision);
+            assert!(document.doc.stories.values().any(|story| story.text == "Recovered text"));
         }
     }
 

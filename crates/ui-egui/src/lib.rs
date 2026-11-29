@@ -78,8 +78,8 @@ pub use app::opens_as_document;
 pub use clock::now_ms;
 pub use key_names::{drop_key_name_text, is_key_name};
 pub use services::{
-    ClipboardChangeFn, ClipboardFn, ClipboardImage, ClipboardImageFn, DownloadFn, Inbox, OpenAsyncFn, PointerFn, ReadFn, Services, WindowFrameFn,
-    WriteFn,
+    AccountDocumentFn, AccountDocumentRequest, ClipboardChangeFn, ClipboardFn, ClipboardImage, ClipboardImageFn, DownloadFn, Inbox, OpenAsyncFn,
+    PointerFn, ReadFn, Services, WindowFrameFn, WriteFn,
 };
 pub(crate) use state::second_window_viewport;
 pub use state::{CanvasCache, HiddenPanels, ImportRequest, ImportedFile, PdfExportSettings, Perf, SavedWorkspace, ScreenMode, Shown, UiState, View};
@@ -254,6 +254,8 @@ pub struct DesignApp {
     pub integrated_titlebar: bool,
     /// The desktop host uses our caption controls and window drag/resize regions (Windows).
     pub custom_titlebar: bool,
+    /// The dock can be opened temporarily in a narrow workspace.
+    compact_panels: bool,
     pub(crate) window_maximized: bool,
     pub(crate) pending_window_commands: Vec<egui::ViewportCommand>,
     /// The host installed a native menu bar (macOS): don't draw menus in the window.
@@ -375,6 +377,16 @@ pub fn rtl_features(app: &DesignApp) -> bool {
 /// never hides a setting the document uses.
 pub fn show_rtl_control(app: &DesignApp, already_right_to_left: bool) -> bool {
     already_right_to_left || rtl_features(app)
+}
+
+impl DesignApp {
+    fn webos_workspace(&self) -> bool {
+        self.services.account_document.is_some()
+    }
+
+    fn compact_workspace(&self, ctx: &egui::Context) -> bool {
+        self.webos_workspace() && ctx.content_rect().width() <= 840.0
+    }
 }
 
 #[cfg(test)]

@@ -191,7 +191,9 @@ pub fn links_panel(app: &mut DesignApp, ui: &mut egui::Ui) {
         // A browser hands over the chosen files' bytes, not paths: they arrive through the inbox.
         let browser = app.services.open_async.is_some();
         if ui.button(crate::rtl::widget(ui, crate::i18n::tr(&app.ui.language, "Relink…"))).clicked() {
-            if browser {
+            if !is_text && app.services.account_document.is_some() {
+                let _ = app.run("links.relink", target.clone());
+            } else if browser {
                 // A linked text story is read from its path, which a browser doesn't give: say so
                 // rather than ignore the click.
                 if is_text {

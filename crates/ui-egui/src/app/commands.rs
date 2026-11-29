@@ -1,8 +1,33 @@
 use super::{DesignApp, UiRequest, Value, canvas, dialogs, json, menus};
+use crate::AccountDocumentRequest;
 
 impl DesignApp {
     /// THE entry point for every action (menus, shortcuts, palette, panels, control channel).
     pub fn run(&mut self, id: &str, params: Value) -> Result<Value, String> {
+        if let Some(account) = &mut self.services.account_document {
+            let request = match id {
+                "file.new" => Some(AccountDocumentRequest::New(params.clone())),
+                "file.newSample" => Some(AccountDocumentRequest::New(json!({"sample":true}))),
+                "app.openDialog" | "app.openRecent" | "file.open" => Some(AccountDocumentRequest::Open),
+                "app.save" | "file.save" => Some(AccountDocumentRequest::Save),
+                "app.saveDialog" | "file.saveAs" => Some(AccountDocumentRequest::SaveAs),
+                "file.close" | "app.quit" => Some(AccountDocumentRequest::Close),
+                "links.relink" => params.get("asset").and_then(Value::as_u64).map(AccountDocumentRequest::RelinkGraphic),
+                "file.openBytes" | "file.openIdml" | "file.openRecent" | "file.revert" | "data.merge" | "window.newWindow" => {
+                    let error = "This operation requires a separate account publication view.".to_string();
+                    self.status(error.clone());
+                    return Err(error);
+                }
+                _ => None,
+            };
+            if let Some(request) = request {
+                let result = account(request);
+                if let Err(error) = &result {
+                    self.status(error.clone());
+                }
+                return result.map(|()| Value::Null);
+            }
+        }
         if let Some(r) = menus::run_ui(self, id, &params) {
             return r;
         }
@@ -67,16 +92,7 @@ impl DesignApp {
             Ok(_) => {}
         }
         if r.is_ok() && matches!(id, "file.open" | "file.openIdml" | "file.openBytes") {
-            if self.ui.dialog.as_ref().is_some_and(|d| d.id == "findFont") {
-                self.ui.dialog = None;
-            }
-            match self.session.execute("font.list", &json!({})) {
-                Ok(fonts) if fonts.as_array().is_some_and(|fonts| fonts.iter().any(|f| f["missing"] == true || f["styleMissing"] == true)) => {
-                    self.ui.dialog = Some(dialogs::Dialog::new("findFont", json!({"_fonts": fonts, "onOpen": true})));
-                }
-                Err(e) => self.status(e.to_string()),
-                _ => {}
-            }
+            self.check_opened_document_fonts();
         }
         if r.is_ok()
             && matches!(id, "font.replace" | "font.reload" | "edit.undo" | "edit.redo")
@@ -85,6 +101,33 @@ impl DesignApp {
             dialog.fields.remove("_fonts");
         }
         r
+    }
+
+    /// Adopt a verified account publication and initialize the existing native editor state.
+    pub fn adopt_account_document(&mut self, path: Option<&str>, bytes: &[u8], recover: bool) -> Result<Vec<String>, String> {
+        let warnings = if recover {
+            self.session.restore_account_draft(path, bytes)
+        } else {
+            let path = path.ok_or("An account publication needs a path.")?;
+            self.session.open_account_document(path, bytes)
+        }
+        .map_err(|error| error.to_string())?;
+        self.after_engine();
+        self.check_opened_document_fonts();
+        Ok(warnings)
+    }
+
+    fn check_opened_document_fonts(&mut self) {
+        if self.ui.dialog.as_ref().is_some_and(|d| d.id == "findFont") {
+            self.ui.dialog = None;
+        }
+        match self.session.execute("font.list", &json!({})) {
+            Ok(fonts) if fonts.as_array().is_some_and(|fonts| fonts.iter().any(|f| f["missing"] == true || f["styleMissing"] == true)) => {
+                self.ui.dialog = Some(dialogs::Dialog::new("findFont", json!({"_fonts": fonts, "onOpen": true})));
+            }
+            Err(e) => self.status(e.to_string()),
+            _ => {}
+        }
     }
 
     /// Handle requests produced by tools/commands (dialogs, view changes, file pickers).
@@ -117,5 +160,46 @@ impl DesignApp {
     pub fn select_tool(&mut self, id: &str) {
         let _ = self.run("tool.select", json!({"tool": id}));
         self.ui.flyout = None;
+    }
+}
+
+#[cfg(test)]
+mod account_tests {
+    use super::*;
+    use crate::Services;
+    use designcraft_engine::Session;
+    use std::{cell::RefCell, rc::Rc};
+
+    #[test]
+    fn account_file_actions_keep_the_native_publication_bound_until_host_confirmation() {
+        let mut session = Session::new();
+        session.execute("file.new", &json!({})).unwrap();
+        session.execute("frame.create", &json!({"rect":[32,32,300,240],"content":"text","text":"Test","caret":false})).unwrap();
+        let identity = session.active().unwrap().uid;
+        let actions = Rc::new(RefCell::new(Vec::new()));
+        let received = actions.clone();
+        let mut app = DesignApp::new(
+            session,
+            Services {
+                account_document: Some(Box::new(move |action| {
+                    received.borrow_mut().push(action);
+                    Ok(())
+                })),
+                ..Default::default()
+            },
+        );
+        app.run("app.save", Value::Null).unwrap();
+        app.run("file.saveAs", json!({"path":"Other.designcraft"})).unwrap();
+        app.run("app.openDialog", Value::Null).unwrap();
+        app.run("file.new", json!({"preset":"Letter"})).unwrap();
+        menus::close_document(&mut app, Some(0));
+        assert!(app.run("file.openBytes", json!({"base64":"file"})).is_err());
+        assert!(matches!(actions.borrow().as_slice(), [AccountDocumentRequest::Save, AccountDocumentRequest::SaveAs,
+            AccountDocumentRequest::Open, AccountDocumentRequest::New(settings), AccountDocumentRequest::Close] if settings["preset"] == "Letter"));
+        assert_eq!(app.session.documents().len(), 1);
+        let document = app.session.active().unwrap();
+        assert_eq!(document.uid, identity);
+        assert!(document.is_dirty());
+        assert!(document.path.is_none());
     }
 }

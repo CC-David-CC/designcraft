@@ -164,8 +164,9 @@ fn show_preflight(app: &mut DesignApp) {
 
 pub fn status_bar(app: &mut DesignApp, ui: &mut egui::Ui) {
     let t = Tokens::get(ui.ctx());
+    let compact = app.compact_workspace(ui.ctx());
     let resp = egui::Panel::bottom("status_bar")
-        .exact_size(17.0)
+        .exact_size(if compact { 32.0 } else { 17.0 })
         .frame(egui::Frame::NONE.fill(t.panel).inner_margin(egui::Margin::symmetric(8, 0)))
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing.x = 4.0;
@@ -174,6 +175,11 @@ pub fn status_bar(app: &mut DesignApp, ui: &mut egui::Ui) {
                 if app.session.active().is_none() {
                     ui.label(egui::RichText::new(&app.ui.status).font(small).color(t.text_dim));
                     return;
+                }
+                if compact {
+                    let toggle = crate::i18n::tr(&app.ui.language, "Panels");
+                    let help = crate::i18n::tr(&app.ui.language, "Show or hide the workspace panels");
+                    ui.toggle_value(&mut app.compact_panels, toggle).on_hover_text(help);
                 }
                 let z = app.view().map(|v| v.zoom).unwrap_or(1.0);
                 crate::menus::menu_button(ui, egui::RichText::new(format!("{:.2}% ▾", z * 100.0)).font(small.clone()), |ui| {
