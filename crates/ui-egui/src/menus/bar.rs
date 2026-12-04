@@ -1,4 +1,4 @@
-use super::tree::{menu_items, menu_tree};
+use super::tree::{menu_items, workspace_menu_tree};
 use super::{DesignApp, Item};
 
 /// A menu button whose popup stays within the viewport and scrolls when needed.
@@ -84,7 +84,7 @@ fn clipped_submenu<'a, R>(
 /// The menu bar contents (inside the app bar; macOS uses the native menu instead).
 pub fn menu_bar(app: &mut DesignApp, ui: &mut egui::Ui) {
     let lang = app.ui.language.clone();
-    let mut menus = menu_tree();
+    let mut menus = workspace_menu_tree(app);
     if crate::i18n::is_rtl(&lang) {
         menus.reverse();
     }

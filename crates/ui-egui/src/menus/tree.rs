@@ -84,6 +84,16 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<Item>)> {
     MENUS.iter().map(|(m, e)| (*m, parse_entries(e))).collect()
 }
 
+pub(super) fn workspace_menu_tree(app: &DesignApp) -> Vec<(&'static str, Vec<Item>)> {
+    let mut menus = menu_tree();
+    if app.webos_workspace() {
+        for (_, entries) in &mut menus {
+            without_commands(entries, &super::ui_commands::external_project_action);
+        }
+    }
+    menus
+}
+
 /// A row of the macOS application menu (the menu named after the app).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AppMenuItem {
@@ -284,6 +294,14 @@ fn recent_menu_items(app: &mut DesignApp, ui: &mut egui::Ui) {
 
 /// Every menu item as (menu path, label), for Edit › Menus.
 pub fn all_menu_items() -> Vec<(String, String)> {
+    menu_item_labels(menu_tree())
+}
+
+pub(crate) fn workspace_menu_items(app: &DesignApp) -> Vec<(String, String)> {
+    menu_item_labels(workspace_menu_tree(app))
+}
+
+fn menu_item_labels(menus: Vec<(&str, Vec<Item>)>) -> Vec<(String, String)> {
     fn walk(items: &[Item], path: &str, out: &mut Vec<(String, String)>) {
         for it in items {
             match it {
@@ -294,7 +312,7 @@ pub fn all_menu_items() -> Vec<(String, String)> {
         }
     }
     let mut out = Vec::new();
-    for (menu, entries) in menu_tree() {
+    for (menu, entries) in menus {
         walk(&entries, menu, &mut out);
     }
     out

@@ -3827,7 +3827,7 @@ pub fn show(app: &mut DesignApp, ctx: &egui::Context) {
                         text_field(ui, &mut d, "query", 260.0);
                         let q = d.s("query").to_lowercase();
                         egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
-                            for (menu, label) in crate::menus::all_menu_items()
+                            for (menu, label) in crate::menus::workspace_menu_items(app)
                                 .into_iter()
                                 .filter(|(m, l)| q.is_empty() || m.to_lowercase().contains(&q) || l.to_lowercase().contains(&q))
                             {

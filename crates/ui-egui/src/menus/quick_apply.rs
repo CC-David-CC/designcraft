@@ -15,7 +15,7 @@ pub fn palette(app: &mut DesignApp, ctx: &egui::Context) {
                 .desired_width(f32::INFINITY),
         );
         r.request_focus();
-        let items = quick_apply_items(&app.session, &q, crate::cjk_features(app));
+        let items = matching_items(&app.session, &q, |id| shown(app, id));
         // Only a fresh Return runs the first entry: ⌘Return pressed again or held down (repeats) is
         // the shortcut, not a choice.
         let enter = ui.input(|i| {
@@ -65,6 +65,10 @@ pub struct QuickItem {
 
 /// Quick Apply matches (styles first, as InDesign lists them), at most 14.
 pub fn quick_apply_items(session: &designcraft_engine::Session, query: &str, cjk: bool) -> Vec<QuickItem> {
+    matching_items(session, query, |id| cjk || !CJK_ONLY.contains(&id))
+}
+
+fn matching_items(session: &designcraft_engine::Session, query: &str, visible: impl Fn(&str) -> bool) -> Vec<QuickItem> {
     let ql = query.to_lowercase();
     let hit = |label: &str, id: &str| quick_match(&ql, &[label, id]);
     let mut out = Vec::new();
@@ -90,7 +94,7 @@ pub fn quick_apply_items(session: &designcraft_engine::Session, query: &str, cjk
     if ql.is_empty() {
         out.clear();
     }
-    let commands = quick_commands().filter(|(id, l, _)| hit(l, id) && (cjk || !CJK_ONLY.contains(id))).map(|(id, l, sc)| QuickItem {
+    let commands = quick_commands().filter(|(id, l, _)| hit(l, id) && visible(id)).map(|(id, l, sc)| QuickItem {
         label: l.to_string(),
         id: id.to_string(),
         params: json!({}),

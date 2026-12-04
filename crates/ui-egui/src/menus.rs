@@ -39,6 +39,7 @@ pub use state::{
 pub use tables::{CLASSIC_GROUPS, MENUS, TYPOGRAPHY_GROUPS, WORKSPACE_OPEN_PANELS, WORKSPACES, workspace_open_panel};
 #[cfg(test)]
 use tree::menu_items;
+pub(crate) use tree::workspace_menu_items;
 pub use tree::{
     AppMenuItem, MAC_APP_MENU, OPEN_RECENT, all_menu_items, has_shown_item, menu_key, menu_tree, native_label, native_menu_tree, recent_items,
     recent_label,

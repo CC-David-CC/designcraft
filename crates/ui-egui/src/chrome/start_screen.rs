@@ -62,8 +62,10 @@ pub fn start_screen(app: &mut DesignApp, ui: &mut egui::Ui) {
                         let _ = app.run("file.newSample", json!({}));
                     }
                 });
-                ui.add_space(20.0);
-                community_card(app, ui);
+                if !app.webos_workspace() {
+                    ui.add_space(20.0);
+                    community_card(app, ui);
+                }
                 recent_files(app, ui);
                 ui.add_space(24.0);
                 ui.label(crate::rtl::widget(
