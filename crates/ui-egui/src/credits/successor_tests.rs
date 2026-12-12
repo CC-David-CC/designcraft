@@ -19,7 +19,8 @@ pub(super) fn layout_sample_id() -> egui::Id {
 
 fn view(_app: &mut crate::DesignApp, ui: &mut egui::Ui) {
     ui.data_mut(|d| d.insert_temp(layout_sample_id(), LayoutSample::default()));
-    let _ = super::contributors_framework(ui, "en");
+    let _ = super::contributors_framework(ui, "en", true);
+    let _ = super::contributors_framework(ui, "en", false);
 }
 
 /// The Contributors table open in a window of `width`, the Table layout chosen.
