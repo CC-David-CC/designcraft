@@ -105,12 +105,14 @@ mod framework {
         Page(usize),
         PageBox(usize),
         Preflight,
+        Panels,
     }
 
     pub(super) fn status_bar(app: &mut DesignApp, ui: &mut egui::Ui) {
         let t = crate::theme::Tokens::get(ui.ctx());
         let lang = app.ui.language.clone();
         let tr = |s: &str| crate::i18n::tr(&lang, s).to_string();
+        let compact = app.compact_workspace(ui.ctx());
         let has_doc = app.session.active().is_some();
         let view_key = app.view_key();
         let zoom = app.view().map(|v| v.zoom).unwrap_or(1.0);
@@ -139,6 +141,9 @@ mod framework {
                 if !has_doc {
                     Text::new(status.clone()).role(TypeRole::Caption).shade(Shade::Muted).sizing(Sizing::FillWidth).show(ui);
                     return;
+                }
+                if compact && Button::new(tr("Panels")).id_salt("status_panels").variant(Variant::GHOST).show(ui).clicks > 0 {
+                    asks.push(Ask::Panels);
                 }
                 let zoom_label = tr("Zoom");
                 let zoom_presets: Vec<Entry<NumberPick>> = ZOOM_PRESETS.iter().map(|&p| Entry::new(NumberPick::Number(p), format!("{p}%"))).collect();
@@ -220,6 +225,7 @@ mod framework {
         });
         for ask in asks {
             match ask {
+                Ask::Panels => app.compact_panels = !app.compact_panels,
                 Ask::Zoom(p) => {
                     let _ = app.run("view.zoom", json!({"zoom": p}));
                 }

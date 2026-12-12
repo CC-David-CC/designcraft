@@ -7,7 +7,11 @@ pub const CJK_ONLY: &[&str] = &["type.tateChuYoko", "app.rubyDialog", "type.kent
 /// Whether command `id` has a menu item or Quick Apply entry in the current interface (CJK-only
 /// ones need [`crate::cjk_features`]).
 pub fn shown(app: &DesignApp, id: &str) -> bool {
-    !CJK_ONLY.contains(&id) || crate::cjk_features(app)
+    (!app.webos_workspace() || !external_project_action(id)) && (!CJK_ONLY.contains(&id) || crate::cjk_features(app))
+}
+
+pub(super) fn external_project_action(id: &str) -> bool {
+    matches!(id, "help.discord" | "help.appPage" | "help.github" | "help.issues" | "help.website" | "help.app" | "help.checkForUpdates")
 }
 
 /// UI commands: (id, label, shortcut, params).

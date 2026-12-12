@@ -18,8 +18,11 @@ pub fn palette(app: &mut DesignApp, ctx: &egui::Context) {
     }
     let lang = app.ui.language.clone();
     let entries = palette_entries(app);
-    let suggested: Vec<CommandRef> =
-        quick_apply_items(&app.session, "", crate::cjk_features(app)).into_iter().map(|it| CommandRef::new(listed_command(&it.id))).collect();
+    let suggested: Vec<CommandRef> = quick_apply_items(&app.session, "", crate::cjk_features(app))
+        .into_iter()
+        .filter(|it| shown(app, &it.id))
+        .map(|it| CommandRef::new(listed_command(&it.id)))
+        .collect();
     let mut open = true;
     // This area only supplies a parent: the palette mounts its own modal layer. The area spans the window from its
     // corner, so the palette's box centres in the window (an auto-placed area put it wherever egui found room).
@@ -54,7 +57,6 @@ pub fn palette(app: &mut DesignApp, ctx: &egui::Context) {
 /// the interface language, found by their English label too.
 fn palette_entries(app: &DesignApp) -> Vec<HelpEntry> {
     let lang = app.ui.language.as_str();
-    let cjk = crate::cjk_features(app);
     let mut out: Vec<HelpEntry> = Vec::new();
     if let Some(st) = app.session.active() {
         for (apply, kind, names) in style_names(&st.doc.styles) {
@@ -62,7 +64,7 @@ fn palette_entries(app: &DesignApp) -> Vec<HelpEntry> {
             out.extend(names.into_iter().map(|name| HelpEntry::new(style_command(apply, &name), name).with_path([kind.clone()])));
         }
     }
-    let commands = quick_commands().filter(|(id, _, _)| cjk || !CJK_ONLY.contains(id));
+    let commands = quick_commands().filter(|(id, _, _)| shown(app, id));
     out.extend(
         commands
             .map(|(id, label, _)| HelpEntry::new(CommandRef::new(listed_command(id)), crate::i18n::tr(lang, label).to_owned()).with_english(label)),

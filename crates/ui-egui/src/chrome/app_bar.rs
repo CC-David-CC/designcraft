@@ -160,7 +160,7 @@ mod framework {
     /// The menu bar: a title for each menu of the tree (the Windows and Linux in-window bar; macOS uses the native menu).
     fn menu_bar(app: &DesignApp, ui: &mut egui::Ui, asks: Asks<'_>) {
         let lang = app.ui.language.clone();
-        let titles: Vec<MenuTitle<'_>> = menus::menu_tree()
+        let titles: Vec<MenuTitle<'_>> = menus::workspace_menu_tree(app)
             .into_iter()
             .map(|(menu, entries)| {
                 let label = crate::i18n::tr(&lang, menu).to_owned();
@@ -361,7 +361,7 @@ mod framework {
                 },
                 |ui, _| {
                     // Always one click away: the ArtCraft community Discord.
-                    if crate::about::discord_framework(ui, "Discord".to_owned(), "app_bar_discord") {
+                    if !app_ref.webos_workspace() && crate::about::discord_framework(ui, "Discord".to_owned(), "app_bar_discord") {
                         asks.borrow_mut().push(Ask::Run("help.discord", json!({})));
                     }
                     let share = {

@@ -309,7 +309,7 @@ fn text_column(ui: &egui::Ui, weight: f32) -> craft_behavior::ColumnWidth {
 
 /// About ▸ Contributors on the framework: the name toggle, sort and layout controls, then the list as a grab bag of links or
 /// as a sortable table. The link that was activated (a click on a name, or Enter on a table row) comes back as the URL to open.
-pub fn contributors_framework(ui: &mut egui::Ui, lang: &str) -> Option<String> {
+pub fn contributors_framework(ui: &mut egui::Ui, lang: &str, link_profiles: bool) -> Option<String> {
     use craft_behavior::{ColumnKey, ColumnWidth, Selection};
     use craft_ui_widgets::buttons::Link;
     use craft_ui_widgets::contract::{
@@ -389,7 +389,7 @@ pub fn contributors_framework(ui: &mut egui::Ui, lang: &str) -> Option<String> {
                         v.ascending = !descending;
                     }
                 }
-                CollectionEvent::Activate(at) => open = list.get(at).map(|c| format!("https://github.com/{}", c.login)),
+                CollectionEvent::Activate(at) if link_profiles => open = list.get(at).map(|c| format!("https://github.com/{}", c.login)),
                 _ => {}
             }
         }
@@ -399,6 +399,10 @@ pub fn contributors_framework(ui: &mut egui::Ui, lang: &str) -> Option<String> {
                 for (i, c) in list.iter().enumerate() {
                     if i > 0 {
                         Text::new("·".to_owned()).shade(Shade::Muted).show(ui);
+                    }
+                    if !link_profiles {
+                        Text::new(c.name(v.names)).show(ui);
+                        continue;
                     }
                     let url = format!("https://github.com/{}", c.login);
                     if Link::new(c.name(v.names)).url(url.clone()).tooltip(c.summary()).id_salt(("credit", c.login)).show(ui).clicked() {

@@ -4259,3 +4259,21 @@ fn insert_math_expression_inserts_beside_other_selections() {
     let d = app.ui.dialog.as_ref().expect("the dialog opens");
     assert!(d.fields.get("id").is_none() && d.s("latex").is_empty());
 }
+
+#[test]
+fn webos_help_keeps_sample_and_about_without_external_project_actions() {
+    let mut app =
+        DesignApp::new(designcraft_engine::Session::new(), crate::Services { account_document: Some(Box::new(|_| Ok(()))), ..Default::default() });
+    let (_, help) = tree::workspace_menu_tree(&app).into_iter().find(|(name, _)| *name == "Help").unwrap();
+    assert!(
+        matches!(&help[..], [Item::Cmd { id: sample, .. }, Item::Sep, Item::Cmd { id: about, .. }] if sample == "file.newSample" && about == "help.about")
+    );
+    for id in ["help.discord", "help.github", "help.website", "help.app", "help.appPage", "help.issues", "help.checkForUpdates"] {
+        assert!(!shown(&app, id));
+        assert!(command_search(&app, id).iter().all(|entry| entry.id != id));
+        assert!(app.run(id, json!({})).is_err());
+    }
+    assert!(app.ui.pending_urls.is_empty());
+    app.run("help.about", Value::Null).unwrap();
+    assert!(app.ui.about);
+}

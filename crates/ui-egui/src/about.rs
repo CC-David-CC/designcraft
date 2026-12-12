@@ -133,6 +133,7 @@ mod framework {
         let mut opened = true;
         let mut open: Option<&'static str> = None;
         let mut urls: Vec<String> = Vec::new();
+        let project_links = !app.webos_workspace();
         let tab = app.ui.about_tab;
         let mut next_tab = tab;
         let shown = egui::Area::new(egui::Id::unique("about_framework_host")).order(egui::Order::Foreground).show(ctx, |ui| {
@@ -156,9 +157,9 @@ mod framework {
                             next_tab = picked;
                         }
                         match tab {
-                            1 => urls.extend(crate::credits::contributors_framework(ui, &lang)),
+                            1 => urls.extend(crate::credits::contributors_framework(ui, &lang, project_links)),
                             2 => crate::credits::models_framework(ui, &lang),
-                            _ => about_page(ui, &lang, &mut open, &mut urls),
+                            _ => about_page(ui, &lang, &mut open, &mut urls, project_links),
                         }
                     });
                 })
@@ -174,7 +175,7 @@ mod framework {
         }
     }
 
-    fn about_page(ui: &mut egui::Ui, lang: &str, open: &mut Option<&'static str>, urls: &mut Vec<String>) {
+    fn about_page(ui: &mut egui::Ui, lang: &str, open: &mut Option<&'static str>, urls: &mut Vec<String>, project_links: bool) {
         let tr = |s: &str| crate::i18n::tr(lang, s).to_string();
         Picture::painter("", ThumbAspect::SQUARE, move |cx, rect| paint_mark_in(cx.painter.ctx(), &cx.painter, rect, BRAND))
             .id_salt("about_mark")
@@ -202,6 +203,9 @@ mod framework {
         }
         Text::new(tr("Page layout for print and screen — fast, open and scriptable.")).sizing(Sizing::FillWidth).show(ui);
         Text::new(tr("Part of the ArtCraft suite of open creative tools.")).shade(Shade::Muted).sizing(Sizing::FillWidth).show(ui);
+        if !project_links {
+            return;
+        }
         if discord_button(ui, tr("Join the ArtCraft Discord"), "about_discord") {
             *open = Some("discord");
         }

@@ -1031,6 +1031,10 @@ fn relink(s: &mut Session, p: &Value) -> Result<Value> {
     let a = st.doc.assets.get(&aid).ok_or_else(|| bad("links.relink", "no such graphic"))?;
     // Build the replacement before the edit: a file that cannot be read leaves the document as it was.
     let fresh = relinked_asset(a, Path::new(&path), st.path.as_deref().map(Path::new), false)?;
+    replace_graphic(s, aid, fresh)
+}
+
+fn replace_graphic(s: &mut Session, aid: AssetId, fresh: Arc<Asset>) -> Result<Value> {
     let flat = flat_raster(&fresh.mime);
     let r = s.edit(|d, _| {
         let name = fresh.name.clone();
@@ -1054,6 +1058,37 @@ fn too_deep(cmd: &str) -> EngineError {
 /// Layer Options kept for the old file name layers the new one doesn't have, so a relink drops them.
 fn flat_raster(mime: &str) -> bool {
     matches!(mime, "image/tiff" | "image/jpeg" | "image/png" | "image/gif" | "image/webp" | "image/bmp")
+}
+
+impl Session {
+    /// Replace a placed graphic with the selected account's full original and make the publication portable.
+    pub fn embed_account_graphic(&mut self, id: u64, filename: &str, bytes: Vec<u8>) -> Result<Value> {
+        const ID: &str = "links.relink";
+        if filename.is_empty() || filename.chars().any(|ch| ch == '/' || ch == '\\' || ch.is_control()) {
+            return Err(bad(ID, "choose a graphic filename"));
+        }
+        if bytes.len() as u64 > designcraft_doc::asset_data::MAX_LINKED_BYTES {
+            return Err(bad(ID, "the selected graphic exceeds the file size limit"));
+        }
+        if designcraft_render::is_pdf(&bytes) {
+            designcraft_render::check_pdf_input_size(bytes.len()).map_err(|error| bad(ID, error.to_string()))?;
+        }
+        let size = designcraft_render::image_size(&bytes).ok_or_else(|| bad(ID, "unsupported or corrupt selected graphic"))?;
+        let id = AssetId(id);
+        let state = self.doc()?;
+        if self.tool_composing() || state.interaction.is_some() || state.preview_stash.is_some() {
+            return Err(bad(ID, "finish the active edit before relinking a graphic"));
+        }
+        let asset = state.doc.assets.get(&id).ok_or_else(|| bad(ID, "the selected graphic is no longer in the publication"))?;
+        let mut replacement = relinked_from(asset, &bytes, size, filename)?;
+        replacement.name = filename.to_owned();
+        give_bytes(&mut replacement, bytes, None, true, None);
+        let command = crate::find_command(ID).ok_or_else(|| bad(ID, "the native Relink command is unavailable"))?;
+        let before = Some((state.uid, state.doc.clone(), state.selection.clone()));
+        let result = replace_graphic(self, id, Arc::new(replacement))?;
+        self.record_undo_step(command, before, self.in_undo_step);
+        Ok(result)
+    }
 }
 
 /// `links.relinkFolder`: relink graphics to same-named files in a folder and/or with another

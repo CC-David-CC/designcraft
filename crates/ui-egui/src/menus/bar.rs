@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 
 use super::invoke::activate;
-use super::tree::{menu_items, menu_tree};
+use super::tree::{menu_items, workspace_menu_tree};
 use super::{DesignApp, Item, Value};
 
 /// A menu button whose popup stays within the viewport and scrolls when needed.
@@ -131,7 +131,7 @@ pub(super) fn in_app_env<R>(ui: &mut egui::Ui, lang: &str, body: impl FnOnce(&mu
 }
 
 /// The menu bar (inside the app bar; macOS uses the native menu instead): the framework's `MenuBar`, one title per menu
-/// of [`menu_tree`], in reading order (a right-to-left interface lays them out from the right).
+/// of [`workspace_menu_tree`], in reading order (a right-to-left interface lays them out from the right).
 ///
 /// The bar leaves F10, Alt and Alt+letter to the app: DesignCraft's keymap has F10 (Stroke panel) and Alt chords of its
 /// own, and its menus never took the keyboard.
@@ -143,7 +143,7 @@ pub fn menu_bar(app: &mut DesignApp, ui: &mut egui::Ui) {
     {
         let shown: &DesignApp = app;
         let picked = &picked;
-        let titles: Vec<MenuTitle<'_>> = menu_tree()
+        let titles: Vec<MenuTitle<'_>> = workspace_menu_tree(app)
             .into_iter()
             .map(|(menu, entries)| {
                 MenuTitle::new(row_label(crate::i18n::tr(&lang, menu)), move |ui: &mut egui::Ui| {

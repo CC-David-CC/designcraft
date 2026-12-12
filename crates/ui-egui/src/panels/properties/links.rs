@@ -111,9 +111,11 @@ fn link_actions(app: &mut DesignApp, ui: &mut egui::Ui, rows: &[Value], chosen: 
         // A browser hands over the chosen files' bytes, not paths: they arrive through the inbox.
         let browser = app.services.open_async.is_some();
         if link_button(app, ui, (kind, aid, "relink"), "Relink…", None, true).clicked {
-            if browser {
-                // A linked text story is read from its path, which a browser doesn't give: say so rather than ignore
-                // the click.
+            if !is_text && app.services.account_document.is_some() {
+                let _ = app.run("links.relink", target.clone());
+            } else if browser {
+                // A linked text story is read from its path, which a browser doesn't give: say so
+                // rather than ignore the click.
                 if is_text {
                     app.status(crate::i18n::tr(&app.ui.language, "A linked text file can't be relinked in the browser"));
                 } else {

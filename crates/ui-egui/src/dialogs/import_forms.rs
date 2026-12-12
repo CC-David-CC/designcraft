@@ -44,7 +44,7 @@ fn menus(app: &mut DesignApp, ui: &mut Ui, d: &mut Dialog) -> Option<bool> {
         text(ui, d, "query", crate::i18n::tr(&lang, "Search"), true);
         let query = d.s("query").to_lowercase();
         Stack::new().id_salt("menus_items").fill_width().scroll(Scroll::vertical()).room_height(320.0).show(ui, |ui, _| {
-            for (menu, label) in crate::menus::all_menu_items()
+            for (menu, label) in crate::menus::workspace_menu_items(app)
                 .into_iter()
                 .filter(|(m, l)| query.is_empty() || m.to_lowercase().contains(&query) || l.to_lowercase().contains(&query))
             {
