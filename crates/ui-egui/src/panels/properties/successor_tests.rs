@@ -293,7 +293,7 @@ fn effects_panel_shadow_fields_use_the_document_unit() {
     let values =
         |h: &Harness<'static, DesignApp>| -> Vec<String> { h.get_all_by_role(egui::accesskit::Role::TextInput).filter_map(|n| n.value()).collect() };
     let shown = values(&h);
-    assert!(shown.contains(&"0p7".to_string()) && shown.contains(&"0p5".to_string()), "{shown:?}");
+    assert!(shown.iter().any(|i: &String| i == "0p7") && shown.iter().any(|i: &String| i == "0p5"), "{shown:?}");
     for (old, typed, want) in [("0p7", "7", (84.0, 5.0)), ("0p5", "3mm", (84.0, 3.0 * designcraft_geom::units::PT_PER_MM))] {
         let field = h.get_all_by_role(egui::accesskit::Role::TextInput).find(|n| n.value().as_deref() == Some(old)).unwrap();
         field.focus();

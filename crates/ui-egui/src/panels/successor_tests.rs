@@ -213,7 +213,7 @@ fn font_menu_contains_the_named_instances_of_a_catalogued_variable_font() {
     open_family_styles(&mut h, family);
     assert!(listed(&h, "SemiBold"), "the first listing has the named instance");
     let first = designcraft_fonts::FontDb::global().scoped(0).styles(family);
-    assert!(first.contains(&"SemiBold".to_string()), "{first:?}");
+    assert!(first.iter().any(|i| i == "SemiBold"), "{first:?}");
     h.key_press(egui::Key::Escape);
     h.run_steps(3);
     assert!(!listed(&h, "SemiBold"), "Escape closed the list");
@@ -230,7 +230,7 @@ fn font_menu_discovers_and_caches_named_instances() {
     let family = "Synthetic Cold Menu";
     open_family_styles(&mut h, family);
     let shown: Vec<String> = ["Regular", "SemiBold"].iter().filter(|style| listed(&h, style)).map(|style| (*style).to_string()).collect();
-    assert!(shown.contains(&"SemiBold".to_string()), "{shown:?}");
+    assert!(shown.iter().any(|i| i == "SemiBold"), "{shown:?}");
     let styles = designcraft_fonts::FontDb::global().scoped(0).styles(family);
     assert_eq!(styles, ["Regular", "SemiBold"]);
     h.run_steps(4);

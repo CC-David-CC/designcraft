@@ -474,7 +474,7 @@ mod tests {
         text_style_click(&mut h, "Create New Style");
         text_style_steps(&mut h, 3);
         let styles = h.state().session.active().unwrap().doc.styles.object.iter().map(|o| o.name.clone()).collect::<Vec<_>>();
-        assert!(styles.contains(&"Object Style 1".to_string()), "{styles:?}");
+        assert!(styles.iter().any(|i: &String| i == "Object Style 1"), "{styles:?}");
     }
 
     /// Clear Overrides is on when any selected frame differs from its style, not only the first;

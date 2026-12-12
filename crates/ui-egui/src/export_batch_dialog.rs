@@ -726,7 +726,7 @@ mod tests {
         crate::dialogs::confirm(&mut app).unwrap();
         let names = written.lock().unwrap().clone();
         assert_eq!(names.len(), 1 + 1 + 2);
-        assert!(names.contains(&"PDF Screen - Mag - Print.pdf".to_string()), "{names:?}");
+        assert!(names.iter().any(|i| i == "PDF Screen - Mag - Print.pdf"), "{names:?}");
     }
 
     #[test]
