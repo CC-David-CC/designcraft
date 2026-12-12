@@ -167,7 +167,7 @@ impl Profile {
             far += white.min(deep);
             n += 1;
         }
-        (n > 0).then(|| (near / n as f64, far / n as f64, min))
+        if n > 0 { Some((near / n as f64, far / n as f64, min)) } else { None }
     }
 }
 
