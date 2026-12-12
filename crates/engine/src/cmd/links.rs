@@ -1080,7 +1080,7 @@ impl Session {
             return Err(bad(ID, "finish the active edit before relinking a graphic"));
         }
         let asset = state.doc.assets.get(&id).ok_or_else(|| bad(ID, "the selected graphic is no longer in the publication"))?;
-        let mut replacement = relinked_from(asset, &bytes, size, filename)?;
+        let mut replacement = relinked_from(asset, &bytes, size, filename, false)?;
         replacement.name = filename.to_owned();
         give_bytes(&mut replacement, bytes, None, true, None);
         let command = crate::find_command(ID).ok_or_else(|| bad(ID, "the native Relink command is unavailable"))?;
